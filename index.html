@@ -136,7 +136,7 @@ for(let i=0;i<240;i++){let x=25+rnd()*1550,z=25+rnd()*1000;if(Math.abs(z-550)>10
 // A genuine 3D mesh renderer, with a canvas fallback for restricted browsers.
 let gl=null,soft=null,prog,buf,staticBuf,staticN=0,vertices=[],staticVerts=[],staticFaces=[],rendererReady=false,safeMode=false;
 let shadowTex;
-let pitch=-.13,eye=37,focal,sn,cs,sp,cp,skyBuf,sens=1,drag=false;
+let pitch=-.13,eye=37,focal,sn,cs,sp,cp,skyBuf,sens=1,drag=false,travelled=0;
 const vsrc=`
 attribute vec3 a;attribute vec4 b;
 uniform vec4 cam;uniform vec2 halfSize;uniform vec2 tilt;
@@ -195,7 +195,7 @@ function software(){
  let list=[];
  for(let f of [staticFaces,faces(vertices)])for(let {arr,i,x,z,style} of f){
  let depth=(x-p.x)*sn+(z-p.z)*cs;
- if(depth<-160&&arr[i+1]>2)continue;
+ if(arr===staticVerts&&arr[i+1]>2&&Math.abs((z-p.z)*sn-(x-p.x)*cs)>Math.max(0,depth)*W/(2*focal)+160+Math.abs(sp)*(arr[i+1]+60))continue; if(depth<-160&&arr[i+1]>2)continue;
  let q=[0,7,14].map(k=>view(arr[i+k],arr[i+k+1],arr[i+k+2]));
  if(q.every(v=>v[2]<1.25)||[-1,1].some(s=>q.every(v=>v[0]*s*focal>v[2]*W/2)||q.every(v=>v[1]*s*focal>v[2]*H/2)))continue;
  let path=[],d=0;
@@ -208,12 +208,12 @@ function orient(dx,dy){if(!playing||paused)return;p.a-=dx*.0024*sens;pitch=clamp
 function lock(){if(!canvas.requestPointerLock)return;try{canvas.requestPointerLock()?.catch(()=>{})}catch{}}
 root.addEventListener('mousedown',e=>{
  if(e.target!==canvas||paused||!playing)return;e.preventDefault();
- if(document.pointerLockElement!==canvas){drag=true;if(e.button===0)lock();return}
+ if(document.pointerLockElement!==canvas){drag=true;travelled=0;if(e.button===0)lock();return}
  if(e.button===0){keys.attack=true;basic()}if(e.button===2)firstDown()
 });
 root.addEventListener('contextmenu',e=>{if(e.target===canvas)e.preventDefault()});
-window.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas||drag)orient(e.movementX,e.movementY)});
-window.addEventListener('mouseup',e=>{if(drag&&e.button===0&&document.pointerLockElement!==canvas&&!paused&&playing)basic();drag=false;if(!e.button)keys.attack=false;if(e.button===2)firstUp()});
+window.addEventListener('mousemove',e=>{if(drag)travelled+=Math.abs(e.movementX)+Math.abs(e.movementY);if(document.pointerLockElement===canvas||drag)orient(e.movementX,e.movementY)});
+window.addEventListener('mouseup',e=>{if(drag&&travelled<5&&e.button===0&&document.pointerLockElement!==canvas&&!paused&&playing)basic();drag=false;if(!e.button)keys.attack=false;if(e.button===2)firstUp()});
 document.addEventListener('pointerlockchange',()=>{drag=false;clearInput();if(!document.pointerLockElement&&playing&&!paused)pausePC()});
 $('sense').oninput=e=>sens=Number(e.target.value);
 function scenery(){bake();
@@ -243,12 +243,12 @@ function scenery(){bake();
  let a=i*2.4,l=rnd()*r*1.25;
  ell(x+Math.sin(a)*l,h*(.6+rnd()*.4),z+Math.cos(a)*l,r*.8,r*.64,r*.84,i<3?[.35,.55,.16]:[.56,.68,.22],identity,6,4)
  }}
- for(let i=0;i<4100;i++){
+ for(let i=0;i<(soft?950:4100);i++){
  let x=rnd()*1600,z=rnd()*1050;
  if(region==='first'?Math.abs(z-550-Math.sin(x/150)*27)<46||x>810&&z>370&&z<660:Math.abs(z-680)<51||z<635&&z>385)continue;
  let h=3+rnd()*6;
  for(let j=-2;j<=2;j++){let u=x+j*1.4,v=z+rnd()*6;tri([u-1,.1,v],[u+j*1.6,h*rnd()+2,v+2],[u+1,.1,v+1],[.32,.49,.18],false)}
- if(i%7===0)ell(x,h,z,1.8,1.3,1.6,i%3?[1,.87,.41]:[.96,.76,.99],identity,5,3)
+ if(i%(soft?12:7)===0)ell(x,h,z,1.8,1.3,1.6,i%3?[1,.87,.41]:[.96,.76,.99],identity,5,3)
  }
  if(region==='first')for(let x of [275,680,810]){
  let z=550+Math.sin(x/150)*27-53;
@@ -397,10 +397,10 @@ for(let s of shots){let c=s.kind==='fire'?[1,.41,.12]:s.kind==='curse'?[.55,.91,
 if(gl){gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform4f(gl.getUniformLocation(prog,'cam'),p.x,p.z,sn,cs);gl.uniform2f(gl.getUniformLocation(prog,'halfSize'),W/(2*focal),H/(2*focal));gl.uniform2f(gl.getUniformLocation(prog,'tilt'),pitch,eye);gl.uniform2f(gl.getUniformLocation(prog,'env'),t,region==='castle'?1:0);gl.depthMask(false);bindBuffer(skyBuf);gl.drawArrays(gl.TRIANGLES,0,3);gl.depthMask(true);bindBuffer(staticBuf);gl.drawArrays(gl.TRIANGLES,0,staticN);bindBuffer(buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,vertices.length/7)}else if(soft)software();
 ui.clearRect(0,0,W,H);weapon();
 function text(s,x,y,c='#f3e4bd',size=11){ui.font='bold '+size+'px system-ui';ui.textAlign='center';ui.lineWidth=3;ui.strokeStyle='#101b15';ui.strokeText(s,x,y);ui.fillStyle=c;ui.fillText(s,x,y)}function tag(a,s,y=55,c){let [x,z]=project(a.x,y,a.z);text(s,x,z,c)}let prompt='';
-for(let m of markers()){let d=dist(p,m);if(d<75&&m.action)prompt='E  ·  '+m.action+'   /   '+m.label;
+for(let m of markers()){let d=dist(p,m);if(d<65&&m.action)prompt='E  ·  '+m.action+'   /   '+m.label;
 if(d>36&&(d<550||m.label.includes('Рыцарь')||m.label.includes('→')||m.label.includes('←')))tag(m,m.label,m.y||50,'#ffe0a4')}
 if(prompt)text(prompt,W/2,H*.8,'#ffedbc',16);
-if(!paused&&document.pointerLockElement!==canvas)text('Щёлкни по игре для обзора мышью',W/2,H*.91,'#fff4ce',14);
+if(!paused&&document.pointerLockElement!==canvas)text('Обзор мышью · щёлкни по игре или зажми ЛКМ и веди',W/2,H*.91,'#fff4ce',14);
 for(let a of [...en,...allies]){let [x,y]=project(a.x,a.giant?112:55,a.z);if(a.giant)text('∞',x,y,'#c7edaa',15);else{ui.fillStyle='#17211b';ui.fillRect(x-15,y,30,4);ui.fillStyle=a.kind==='skeleton'?'#b9d78d':'#cc6b55';ui.fillRect(x-15,y,30*clamp(a.hp/a.max,0,1),4)}}for(let f of floats){let [x,y]=project(f.x,f.y,f.z);ui.globalAlpha=Math.min(1,f.life*2);text(String(f.n),x,y,f.color,14);ui.globalAlpha=1}let mw=Math.min(108,W*.30),mh=mw*MZ/MW,x=W-mw-10,y=10;ui.fillStyle='#142017df';ui.fillRect(x-3,y-3,mw+6,mh+6);ui.fillStyle='#3f6145';ui.fillRect(x,y,mw,mh);ui.fillStyle='#8d8264';ui.fillRect(x,y+mh*.48,mw,mh*.1);ui.fillStyle='#b8a58b';houses.forEach(h=>ui.fillRect(x+h.x/MW*mw,y+h.z/MZ*mh,h.w/MW*mw,h.h/MZ*mh));function dot(a,c,r){ui.fillStyle=c;ui.beginPath();ui.arc(x+a.x/MW*mw,y+a.z/MZ*mh,r,0,TAU);ui.fill()}for(let m of markers())dot(m,'#e9c365',3);en.forEach(a=>dot(a,'#e47760',2));allies.forEach(a=>dot(a,'#9cda82',2));ui.strokeStyle='#ffefbd';ui.lineWidth=2;ui.beginPath();ui.moveTo(x+p.x/MW*mw,y+p.z/MZ*mh);ui.lineTo(x+p.x/MW*mw+sn*11,y+p.z/MZ*mh+cs*11);ui.stroke();dot(p,'#c2eaff',3);text('N',x+7,y+11,'#dce6c9',9);let giant=allies.find(a=>a.giant);if(giant)text('Гигант '+clock(giant.until-t),57,24,'#d0e9a9');if(wait&&quest===1)text('ВОЛНА 2 ЧЕРЕЗ '+Math.ceil(wait-t),W/2,H*.27,'#ffdd94',15)}
 
 const baseHouses=houses.slice(),baseTrees=trees.slice(),baseRocks=rocks.slice();
