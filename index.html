@@ -317,7 +317,7 @@ window.addEventListener('keydown',e=>{
  if(paused){
   if(visible('modal')&&p.dog===2&&$('cancel')?.textContent==='2 · Отказаться от денег'&&(k==='Digit1'||k==='Digit2')){useKey(e);if(!e.repeat)$(k==='Digit1'?'close':'cancel').click();return}
   if(visible('modal')&&(k==='Enter'||k==='KeyE')){useKey(e);if(!e.repeat){if(document.activeElement?.id==='cancel')$('cancel').click();else $('close').click()}}
-  else if(k==='Escape'&&$('cancel')){useKey(e);if(!e.repeat)$('cancel').click()}return
+  else if(k==='Escape'&&$('cancel')){useKey(e);if(!e.repeat){if($('cancel').textContent==='2 · Отказаться от денег'){$('modal').style.display='none';paused=false;root.focus({preventScroll:true})}else $('cancel').click()}}return
  }
  if(k==='Escape'){useKey(e);if(!e.repeat)pausePC();return}
  if(k==='KeyK'){useKey(e);if(!e.repeat)$('talents').click();return}
